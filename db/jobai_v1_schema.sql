@@ -305,7 +305,7 @@ CREATE INDEX IF NOT EXISTS ai_usage_user_time_idx ON jobai.ai_usage(user_id,crea
 CREATE OR REPLACE FUNCTION jobai.touch_updated_at() RETURNS TRIGGER LANGUAGE plpgsql AS $$
 BEGIN NEW.updated_at = now(); RETURN NEW; END; $$;
 DO $$ DECLARE tab TEXT; BEGIN
- FOREACH tab IN ARRAY ARRAY['users','user_profiles','user_education','user_experience','job_preferences','user_certifications','user_languages','resumes','job_listings','job_applications'] LOOP
+ FOREACH tab IN ARRAY ARRAY['users','user_profiles','user_education','user_experience','job_preferences','user_certifications','user_languages','job_listings','job_applications'] LOOP
   IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'touch_updated_at_' || tab AND tgrelid = ('jobai.' || tab)::regclass) THEN
    EXECUTE format('CREATE TRIGGER %I BEFORE UPDATE ON jobai.%I FOR EACH ROW EXECUTE FUNCTION jobai.touch_updated_at()', 'touch_updated_at_' || tab,tab);
   END IF;

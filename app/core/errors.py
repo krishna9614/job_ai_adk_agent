@@ -35,6 +35,16 @@ class ValidationFailedError(AppError):
     code = "validation_error"
 
 
+class FileTooLargeError(AppError):
+    status_code = 413
+    code = "file_too_large"
+
+
+class UnsupportedFileTypeError(AppError):
+    status_code = 415
+    code = "unsupported_file_type"
+
+
 class RateLimitedError(AppError):
     status_code = 429
     code = "rate_limited"
@@ -43,6 +53,11 @@ class RateLimitedError(AppError):
 class AuthProviderUnavailableError(AppError):
     status_code = 503
     code = "auth_unavailable"
+
+
+class StorageUnavailableError(AppError):
+    status_code = 503
+    code = "storage_unavailable"
 
 
 class InvalidTokenError(AppError):

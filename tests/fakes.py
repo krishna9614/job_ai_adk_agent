@@ -10,7 +10,9 @@ from app.core.errors import (
     AuthenticationError,
     ConflictError,
     InvalidTokenError,
+    NotFoundError,
     PasswordReusedError,
+    StorageUnavailableError,
 )
 from app.services.auth_provider import AuthIdentity, AuthResult, AuthSession
 
@@ -194,3 +196,36 @@ class FakeAuthProvider:
         if email.lower() in self._accounts:
             raise ConflictError("An account with this email already exists")
         self._send("email_change", account, email)
+
+
+class FakeStorageProvider:
+    """In-memory stand-in for Supabase Storage. Add an action ("upload", "remove", "sign") to
+    ``failing`` to simulate an outage."""
+
+    def __init__(self) -> None:
+        self.objects: dict[tuple[str, str], tuple[bytes, str]] = {}
+        self.failing: set[str] = set()
+
+    def upload(self, bucket: str, path: str, data: bytes, content_type: str) -> None:
+        self._check("upload")
+        assert (bucket, path) not in self.objects, "uploads must never overwrite"
+        self.objects[(bucket, path)] = (data, content_type)
+
+    def remove(self, bucket: str, paths: list[str]) -> None:
+        self._check("remove")
+        for path in paths:
+            self.objects.pop((bucket, path), None)
+
+    def signed_url(self, bucket: str, path: str, expires_in: int, download: str | None = None) -> str:
+        self._check("sign")
+        if (bucket, path) not in self.objects:
+            raise NotFoundError("Object not found")
+        suffix = f"&download={download}" if download else ""
+        return f"https://storage.test/{bucket}/{path}?token=signed&expires_in={expires_in}{suffix}"
+
+    def paths(self, bucket: str) -> set[str]:
+        return {path for (b, path) in self.objects if b == bucket}
+
+    def _check(self, action: str) -> None:
+        if action in self.failing:
+            raise StorageUnavailableError("File storage is unavailable. Please try again in a moment.")

@@ -5,11 +5,12 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.errors import AuthenticationError, AuthProviderUnavailableError
+from app.core.errors import AuthenticationError, AuthProviderUnavailableError, StorageUnavailableError
 from app.db.session import get_db
 from app.models import User
 from app.services.auth_provider import AuthProvider, SupabaseAuthProvider
 from app.services.auth_service import AuthService
+from app.services.storage_provider import StorageProvider, SupabaseStorageProvider
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -26,6 +27,20 @@ def get_auth_provider() -> AuthProvider:
             "Supabase Auth is not configured: set SUPABASE_URL and SUPABASE_ANON_KEY"
         )
     return _supabase_provider(settings.supabase_url, settings.supabase_anon_key)
+
+
+@lru_cache
+def _supabase_storage(url: str, service_role_key: str) -> SupabaseStorageProvider:
+    return SupabaseStorageProvider(url, service_role_key)
+
+
+def get_storage_provider() -> StorageProvider:
+    settings = get_settings()
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        raise StorageUnavailableError(
+            "File storage is not configured: set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY"
+        )
+    return _supabase_storage(settings.supabase_url, settings.supabase_service_role_key.get_secret_value())
 
 
 def get_auth_service(
