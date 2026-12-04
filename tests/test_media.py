@@ -135,6 +135,16 @@ def test_photo_requires_profile(client, storage, token, db_session_factory):
     assert storage.objects == {}
 
 
+def test_photo_delete_keeps_path_when_storage_fails(client, storage, token):
+    put_photo(client, token, PNG)
+    storage.failing.add("remove")
+    assert client.delete(PHOTO, headers=bearer(token)).status_code == 503
+    assert client.get("/api/v1/users/me/profile", headers=bearer(token)).json()["has_profile_photo"] is True
+    storage.failing.clear()
+    assert client.delete(PHOTO, headers=bearer(token)).status_code == 204
+    assert storage.paths("profile-photos") == set()
+
+
 def test_photo_storage_outage_changes_nothing(client, storage, token):
     put_photo(client, token, PNG)
     before = dict(storage.objects)

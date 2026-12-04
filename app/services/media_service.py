@@ -83,9 +83,10 @@ class ProfilePhotoService(_FileService):
         old_path = profile.profile_photo_path
         if not old_path:
             return
+        # Storage first: if it fails the profile still points at the file, so the user can retry.
+        self.storage.remove(self.bucket, [old_path])
         profile.profile_photo_path = None
         self.db.commit()
-        self._remove_quietly([old_path])
 
 
 class ResumeService(_FileService):
