@@ -7,6 +7,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    computed_field,
     HttpUrl,
     StringConstraints,
     TypeAdapter,
@@ -114,5 +115,12 @@ class ProfileRead(BaseModel):
     career_gap: str | None
     work_authorization_status: str | None
     work_authorization_country: str | None
+    # The storage path stays server-side; clients fetch the photo from GET /users/me/profile/photo.
+    profile_photo_path: str | None = Field(None, exclude=True)
     created_at: datetime
     updated_at: datetime
+
+    @computed_field
+    @property
+    def has_profile_photo(self) -> bool:
+        return self.profile_photo_path is not None

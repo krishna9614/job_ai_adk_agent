@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -9,9 +9,13 @@ class Settings(BaseSettings):
 
     database_url: str = Field(..., alias="DATABASE_URL")
 
-    # Supabase Auth (public/anon key only; the service-role key is never used here).
+    # Supabase Auth uses the public anon key only.
     supabase_url: str | None = Field(None, alias="SUPABASE_URL")
     supabase_anon_key: str | None = Field(None, alias="SUPABASE_ANON_KEY")
+    # Supabase Storage: the service-role key stays on the server; it is never returned or logged.
+    supabase_service_role_key: SecretStr | None = Field(None, alias="SUPABASE_SERVICE_ROLE_KEY")
+    profile_photos_bucket: str = Field("profile-photos", alias="PROFILE_PHOTOS_BUCKET")
+    resumes_bucket: str = Field("resumes", alias="RESUMES_BUCKET")
 
     # Frontend origin; password-reset emails redirect to {FRONTEND_URL}/reset-password.
     frontend_url: str | None = Field(None, alias="FRONTEND_URL")

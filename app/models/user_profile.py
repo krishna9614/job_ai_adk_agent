@@ -31,6 +31,7 @@ class UserProfile(Base):
     linkedin_url: Mapped[str | None] = mapped_column(Text)
     github_url: Mapped[str | None] = mapped_column(Text)
     portfolio_url: Mapped[str | None] = mapped_column(Text)
+    profile_photo_path: Mapped[str | None] = mapped_column(Text)
     total_experience_years: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
     career_gap: Mapped[str | None] = mapped_column(String(20))
     work_authorization_status: Mapped[str | None] = mapped_column(String(30))

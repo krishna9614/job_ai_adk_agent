@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.orm import sessionmaker
 
-from tests.fakes import FakeAuthProvider
+from tests.fakes import FakeAuthProvider, FakeStorageProvider
 
 load_dotenv()
 
@@ -58,8 +58,13 @@ def auth_provider():
 
 
 @pytest.fixture()
-def client(db_session_factory, auth_provider):
-    from app.api.deps import get_auth_provider
+def storage():
+    return FakeStorageProvider()
+
+
+@pytest.fixture()
+def client(db_session_factory, auth_provider, storage):
+    from app.api.deps import get_auth_provider, get_storage_provider
     from app.db.session import get_db
     from app.main import app
 
@@ -72,6 +77,7 @@ def client(db_session_factory, auth_provider):
 
     app.dependency_overrides[get_db] = _get_db
     app.dependency_overrides[get_auth_provider] = lambda: auth_provider
+    app.dependency_overrides[get_storage_provider] = lambda: storage
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()

@@ -9,6 +9,7 @@ from app.models.profile_setup import (
     UserLanguage,
     UserSkill,
 )
+from app.models.resume import Resume
 from app.models.user import User
 from app.models.user_profile import UserProfile
 
@@ -16,6 +17,7 @@ __all__ = [
     "Base",
     "EducationLevel",
     "JobPreferences",
+    "Resume",
     "Skill",
     "User",
     "UserCertification",

@@ -92,11 +92,39 @@ Profile setup (all Bearer, always scoped to the caller):
 `PUT` takes the whole list as `{items: [...]}`: items with an `id` are updated, items without
 one are added, and saved items left out are deleted.
 
+### Profile photo and resume files
+
+Files live in two **private** Supabase Storage buckets, reached only by the backend with the
+service-role key. Clients get short-lived signed links, never storage paths or keys.
+
+| Bucket | Limit | Types (checked from the file's bytes) |
+|---|---|---|
+| `profile-photos` | 2 MB | JPEG, PNG, WebP |
+| `resumes` | 5 MB | PDF |
+
+All under `/users/me`, multipart field `file` (plus optional `title` for resumes):
+
+| Endpoint | Notes |
+|---|---|
+| `PUT /profile/photo` | Upload or replace; the old file is deleted. Needs a profile. `ProfileRead.has_profile_photo` shows if one is set. |
+| `GET /profile/photo` | `{url, expires_in: 300}` |
+| `DELETE /profile/photo` | `204` |
+| `GET /resumes` | The active primary resume; `?include_history=true` adds replaced versions, newest first |
+| `POST /resumes` | First resume (`201`, version 1, primary). `409` if one exists: replace it instead |
+| `PUT /resumes/{id}` | Replace the current resume: the old row becomes `is_primary=false` + `deleted_at`, its file is kept as history, and the new row is the next `resume_version` |
+| `GET /resumes/{id}/download` | `{url, expires_in: 60}`, downloads with the original file name; works for history too |
+| `DELETE /resumes/{id}` | Permanently deletes that version's row and file |
+
+Objects are stored as `{user_id}/photo-<random>.<ext>` and `{user_id}/<resume_id>.pdf`. Another
+user's resume ID returns `404`. A storage outage returns `503 storage_unavailable` and changes
+nothing; if the database rejects a save, the file just uploaded is removed.
+
 ### Supabase setup
 
 1. Create a Supabase project. In **Authentication → Sign In / Providers**, enable **Email**.
 2. In **Project Settings → API Keys**, copy the project URL and the **publishable (anon)** key
-   into `SUPABASE_URL` and `SUPABASE_ANON_KEY`. Do **not** use the service-role/secret key.
+   into `SUPABASE_URL` and `SUPABASE_ANON_KEY`. Copy the **service-role (secret)** key into
+   `SUPABASE_SERVICE_ROLE_KEY`; only the backend's file storage uses it, and it must never reach the frontend.
 3. Email confirmation:
    - **On** (Supabase default): signup returns `201` with `session: null` and
      `email_confirmation_required: true`. Login works after the user clicks the email link.
