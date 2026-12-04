@@ -57,7 +57,7 @@ class SupabaseStorageProvider:
         self._call("remove", lambda: self._client.storage.from_(bucket).remove(paths))
 
     def signed_url(self, bucket: str, path: str, expires_in: int, download: str | None = None) -> str:
-        options = {"download": download} if download else None
+        options = {"download": download} if download else {}
         signed = self._call(
             "sign", lambda: self._client.storage.from_(bucket).create_signed_url(path, expires_in, options)
         )
