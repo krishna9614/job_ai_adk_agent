@@ -155,7 +155,7 @@ def test_oversized_body_is_refused_before_parsing(client, storage):
             yield b"0" * MB
 
     resp = client.post(RESUMES, content=chunks(), headers={"Content-Type": "multipart/form-data; boundary=x"})
-    assert resp.status_code in (400, 413)
+    assert resp.status_code == 413 and resp.json()["code"] == "file_too_large"
     assert storage.paths("resumes") == set()
 
 
