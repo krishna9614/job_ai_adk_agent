@@ -145,6 +145,20 @@ def test_photo_delete_keeps_path_when_storage_fails(client, storage, token):
     assert storage.paths("profile-photos") == set()
 
 
+def test_oversized_body_is_refused_before_parsing(client, storage):
+    big = b"0" * (7 * MB)
+    resp = client.post(RESUMES, files={"file": ("cv.pdf", big, "application/pdf")})
+    assert resp.status_code == 413 and resp.json()["code"] == "file_too_large"
+
+    def chunks():
+        for _ in range(7):
+            yield b"0" * MB
+
+    resp = client.post(RESUMES, content=chunks(), headers={"Content-Type": "multipart/form-data; boundary=x"})
+    assert resp.status_code in (400, 413)
+    assert storage.paths("resumes") == set()
+
+
 def test_photo_storage_outage_changes_nothing(client, storage, token):
     put_photo(client, token, PNG)
     before = dict(storage.objects)

@@ -16,12 +16,14 @@ load_dotenv()
 from app.api.v1.router import api_router  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
 from app.core.errors import AppError, AuthenticationError  # noqa: E402
+from app.core.request_limits import BodySizeLimitMiddleware  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 
 def create_app() -> FastAPI:
     app = FastAPI(title="JobAI API", version="1.0.0")
+    app.add_middleware(BodySizeLimitMiddleware)
     app.include_router(api_router, prefix="/api/v1")
 
     @app.exception_handler(AppError)
