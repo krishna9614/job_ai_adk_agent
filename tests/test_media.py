@@ -5,8 +5,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from app.core.errors import NotFoundError, StorageUnavailableError
 from app.core.files import PDF, clean_file_name
 from app.models import Resume
+from app.services.storage_provider import SupabaseStorageProvider
 from tests.conftest import bearer
 
 PHOTO = "/api/v1/users/me/profile/photo"
@@ -328,3 +330,24 @@ def test_storage_outage_on_upload(client, storage, token):
     resp = post_resume(client, token, pdf())
     assert resp.status_code == 503 and resp.json()["code"] == "storage_unavailable"
     assert client.get(RESUMES, headers=bearer(token)).json() == []
+
+
+def _storage_error(message: str, code: str, status: int):
+    from storage3.exceptions import StorageApiError
+
+    def fail():
+        raise StorageApiError(message, code, status)
+
+    return fail
+
+
+def test_missing_bucket_is_reported_as_storage_not_set_up(caplog):
+    with pytest.raises(StorageUnavailableError) as err:
+        SupabaseStorageProvider._call("upload", "profile-photos", _storage_error("Bucket not found", "Bucket not found", 404))
+    assert err.value.message == "File storage isn't set up yet. Please try again later."
+    assert "'profile-photos' does not exist" in caplog.text
+
+
+def test_missing_object_is_still_not_found():
+    with pytest.raises(NotFoundError):
+        SupabaseStorageProvider._call("sign", "resumes", _storage_error("Object not found", "not_found", 404))

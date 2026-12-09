@@ -48,29 +48,34 @@ class SupabaseStorageProvider:
     def upload(self, bucket: str, path: str, data: bytes, content_type: str) -> None:
         self._call(
             "upload",
+            bucket,
             lambda: self._client.storage.from_(bucket).upload(
                 path, data, {"content-type": content_type, "upsert": "false", "cache-control": "3600"}
             ),
         )
 
     def remove(self, bucket: str, paths: list[str]) -> None:
-        self._call("remove", lambda: self._client.storage.from_(bucket).remove(paths))
+        self._call("remove", bucket, lambda: self._client.storage.from_(bucket).remove(paths))
 
     def signed_url(self, bucket: str, path: str, expires_in: int, download: str | None = None) -> str:
         options = {"download": download} if download else {}
         signed = self._call(
-            "sign", lambda: self._client.storage.from_(bucket).create_signed_url(path, expires_in, options)
+            "sign", bucket, lambda: self._client.storage.from_(bucket).create_signed_url(path, expires_in, options)
         )
         # storage3 returns {"signedURL": ..., "signedUrl": ...}.
         return signed["signedURL"] if isinstance(signed, dict) else str(signed)
 
     @staticmethod
-    def _call(action: str, fn):
+    def _call(action: str, bucket: str, fn):
         try:
             return fn()
         except StorageApiError as exc:
             status = int(exc.status) if str(exc.status).isdigit() else None
             logger.warning("storage %s failed: status=%s code=%s", action, exc.status, exc.code)
+            if status == 404 and "bucket" in f"{exc.code} {exc.message}".lower():
+                # A missing bucket is a server misconfiguration, not a missing file.
+                logger.error("storage bucket %r does not exist; create it or fix the *_BUCKET setting", bucket)
+                raise StorageUnavailableError("File storage isn't set up yet. Please try again later.") from exc
             # The bucket's own limits are a second line of defence behind our checks.
             if status == 404:
                 raise NotFoundError("File not found") from exc
