@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from app.core.errors import (
     RecoveryLinkExpiredError,
     AuthenticationError,
+    AuthProviderUnavailableError,
     ConflictError,
     InvalidTokenError,
     NotFoundError,
@@ -38,6 +39,7 @@ class FakeAuthProvider:
 
     def __init__(self, *, confirm_email: bool = False) -> None:
         self.confirm_email = confirm_email
+        self.fail_metadata_update = False
         self._accounts: dict[str, _Account] = {}
         self._tokens: dict[str, tuple[AuthIdentity, str]] = {}  # access -> (identity, refresh)
         self._refresh: dict[str, uuid.UUID] = {}
@@ -190,6 +192,12 @@ class FakeAuthProvider:
         if account.password == password:
             raise PasswordReusedError("Your new password must be different from your current password")
         account.password = password
+
+    def update_full_name(self, access_token: str, full_name: str) -> None:
+        if self.fail_metadata_update:
+            raise AuthProviderUnavailableError("Authentication service error")
+        account = self._by_id(self.verify_access_token(access_token).auth_user_id)
+        account.metadata["full_name"] = full_name
 
     def request_email_change(self, access_token: str, email: str) -> None:
         account = self._by_id(self.verify_access_token(access_token).auth_user_id)

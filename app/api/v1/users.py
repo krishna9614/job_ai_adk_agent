@@ -5,7 +5,7 @@ from app.api.deps import get_access_token, get_auth_service, get_current_user
 from app.db.session import get_db
 from app.models import User
 from app.schemas.auth import EmailRequest, MessageResponse
-from app.schemas.profile import ProfileCreate, ProfileRead, ProfileUpdate
+from app.schemas.profile import ProfileCreate, ProfileRead, ProfileUpdate, join_name
 from app.schemas.profile_setup import (
     CertificationList,
     CertificationRead,
@@ -54,13 +54,25 @@ def request_email_change(
     return MessageResponse(detail=f"We've sent a confirmation link to {body.email}.")
 
 
+_NAME_FIELDS = {"first_name", "middle_name", "last_name"}
+
+
+def _sync_full_name(body: ProfileCreate | ProfileUpdate, profile, token: str, auth: AuthService) -> None:
+    if _NAME_FIELDS & body.model_fields_set:
+        auth.sync_full_name(token, join_name(profile.first_name, profile.middle_name, profile.last_name))
+
+
 @router.post("/profile", response_model=ProfileRead, status_code=status.HTTP_201_CREATED)
 def create_profile(
     body: ProfileCreate,
+    token: str = Depends(get_access_token),
     user: User = Depends(get_current_user),
     service: ProfileService = Depends(get_profile_service),
+    auth: AuthService = Depends(get_auth_service),
 ):
-    return service.create_profile(user, body)
+    profile = service.create_profile(user, body)
+    _sync_full_name(body, profile, token, auth)
+    return profile
 
 
 @router.get("/profile", response_model=ProfileRead)
@@ -73,10 +85,14 @@ def read_profile(
 @router.patch("/profile", response_model=ProfileRead)
 def update_profile(
     body: ProfileUpdate,
+    token: str = Depends(get_access_token),
     user: User = Depends(get_current_user),
     service: ProfileService = Depends(get_profile_service),
+    auth: AuthService = Depends(get_auth_service),
 ):
-    return service.update_profile(user, body)
+    profile = service.update_profile(user, body)
+    _sync_full_name(body, profile, token, auth)
+    return profile
 
 
 @router.patch("/onboarding", response_model=UserRead)

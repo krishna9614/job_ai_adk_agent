@@ -36,7 +36,7 @@ def _full_name(value: str) -> str:
     if not any(ch.isalpha() for ch in name):
         raise ValueError("Full name must contain letters")
     if any(len(part or "") > _NAME_PART_MAX for part in split_full_name(name)):
-        raise ValueError(f"Each part of the name must be at most {_NAME_PART_MAX} characters")
+        raise ValueError(f"First and last name must each be at most {_NAME_PART_MAX} characters")
     return name
 
 
@@ -46,12 +46,12 @@ FullName = Annotated[
 
 
 def split_full_name(name: str) -> tuple[str, str | None, str | None]:
-    """'Mary Ann van Dyke' -> ('Mary', 'Ann van', 'Dyke'); a single word is a first name."""
+    """'Mary Ann van Dyke' -> ('Mary Ann van', None, 'Dyke'): the last word is the last name and the
+    rest the first name, so first + last gives back the full name. A single word is a first name."""
     parts = name.split()
     if len(parts) == 1:
         return parts[0], None, None
-    middle = " ".join(parts[1:-1]) or None
-    return parts[0], middle, parts[-1]
+    return " ".join(parts[:-1]), None, parts[-1]
 
 
 TokenHash = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=512)]

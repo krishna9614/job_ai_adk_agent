@@ -115,3 +115,46 @@ def test_cross_user_profile_access(client, signup_without_profile):
     ada_profile = client.get(PROFILE, headers=bearer(ada)).json()
     assert ada_profile["first_name"] == "Ada"
     assert ada_profile["user_id"] != bob_profile["user_id"]
+
+
+def test_profile_full_name_combines_first_and_last(client, signup, auth_provider):
+    token = signup("pragna@example.com", full_name="Pragna Murkiker")["session"]["access_token"]
+    profile = client.get(PROFILE, headers=bearer(token)).json()
+    assert (profile["first_name"], profile["last_name"], profile["full_name"]) == ("Pragna", "Murkiker", "Pragna Murkiker")
+
+    resp = client.patch(PROFILE, headers=bearer(token), json={"first_name": " Pragna Sai ", "last_name": "M"})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["full_name"] == "Pragna Sai M"
+    assert auth_provider.account("pragna@example.com").metadata["full_name"] == "Pragna Sai M"
+
+    client.patch(PROFILE, headers=bearer(token), json={"city": "Pune"})
+    assert auth_provider.account("pragna@example.com").metadata["full_name"] == "Pragna Sai M"
+
+
+def test_existing_middle_name_stays_in_full_name(client, signup):
+    token = signup("mary@example.com", full_name="Mary Dyke")["session"]["access_token"]
+    resp = client.patch(PROFILE, headers=bearer(token), json={"middle_name": "Ann"})
+    assert resp.json()["full_name"] == "Mary Ann Dyke"
+    resp = client.patch(PROFILE, headers=bearer(token), json={"first_name": "Mary Ann", "middle_name": None})
+    assert (resp.json()["middle_name"], resp.json()["full_name"]) == (None, "Mary Ann Dyke")
+
+
+def test_create_profile_syncs_full_name(client, token, auth_provider):
+    resp = client.post(PROFILE, headers=bearer(token), json={"first_name": "Ada", "last_name": "King"})
+    assert resp.json()["full_name"] == "Ada King"
+    assert auth_provider.account("ada@example.com").metadata["full_name"] == "Ada King"
+
+
+@pytest.mark.parametrize("body", [{"first_name": "123"}, {"last_name": "--"}, {"last_name": "x" * 101}])
+def test_name_validation(client, signup, body):
+    token = signup("ada@example.com")["session"]["access_token"]
+    assert client.patch(PROFILE, headers=bearer(token), json=body).status_code == 422
+
+
+def test_name_saved_when_auth_metadata_update_fails(client, signup, auth_provider):
+    token = signup("ada@example.com")["session"]["access_token"]
+    auth_provider.fail_metadata_update = True
+    resp = client.patch(PROFILE, headers=bearer(token), json={"last_name": "Byron"})
+    assert resp.status_code == 200
+    assert resp.json()["full_name"] == "Ada Byron"
+    assert client.get(PROFILE, headers=bearer(token)).json()["last_name"] == "Byron"

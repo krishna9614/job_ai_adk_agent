@@ -154,6 +154,13 @@ class AuthService:
             raise ConflictError("An account with this email already exists")
         self.provider.request_email_change(access_token, new_email)
 
+    def sync_full_name(self, access_token: str, full_name: str) -> None:
+        """Best effort: the profile is already saved, so a failure here is only logged."""
+        try:
+            self.provider.update_full_name(access_token, full_name)
+        except AppError as exc:
+            logger.warning("full_name metadata not updated: %s (%s)", exc.code, exc.message)
+
     # Helpers ---------------------------------------------------------------------------------
 
     def _ensure_profile_name(self, user: User, full_name: str) -> None:

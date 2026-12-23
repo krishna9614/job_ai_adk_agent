@@ -25,8 +25,22 @@ def _upper(value: str | None) -> str | None:
     return value.upper() if value is not None else None
 
 
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+def _has_letter(value: str | None) -> str | None:
+    if value and not any(ch.isalpha() for ch in value):
+        raise ValueError("Name must contain letters")
+    return value
+
+
+def join_name(*parts: str | None) -> str:
+    """The display name: the saved name parts joined, e.g. first + last -> 'Pragna Murkiker'."""
+    return " ".join(part for part in parts if part)
+
+
+Name = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100), AfterValidator(_has_letter)
+]
 OptName = Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=100)]
+OptPersonName = Annotated[OptName, AfterValidator(_has_letter)]
 Url = Annotated[
     str | None,
     StringConstraints(strip_whitespace=True, max_length=2048),
@@ -47,7 +61,7 @@ class _ProfileFields(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     middle_name: OptName = None
-    last_name: OptName = None
+    last_name: OptPersonName = None
     preferred_name: OptName = None
     phone_country_code: Annotated[
         str | None, StringConstraints(strip_whitespace=True, pattern=r"^\+?[0-9]{1,7}$")
@@ -119,6 +133,11 @@ class ProfileRead(BaseModel):
     profile_photo_path: str | None = Field(None, exclude=True)
     created_at: datetime
     updated_at: datetime
+
+    @computed_field
+    @property
+    def full_name(self) -> str:
+        return join_name(self.first_name, self.middle_name, self.last_name)
 
     @computed_field
     @property

@@ -85,6 +85,10 @@ class AuthProvider(Protocol):
 
     def request_email_change(self, access_token: str, email: str) -> None: ...
 
+    def update_full_name(self, access_token: str, full_name: str) -> None:
+        """Keep the account's `full_name` metadata (set at sign-up) in step with the profile."""
+        ...
+
 
 _SIGNUP_CONFLICT_CODES = {"user_already_exists", "email_exists"}
 _RATE_LIMIT_CODES = {"over_request_rate_limit", "over_email_send_rate_limit"}
@@ -245,6 +249,9 @@ class SupabaseAuthProvider:
 
     def request_email_change(self, access_token: str, email: str) -> None:
         self._update_user(access_token, {"email": email})
+
+    def update_full_name(self, access_token: str, full_name: str) -> None:
+        self._update_user(access_token, {"data": {"full_name": full_name}})
 
     def _update_user(self, access_token: str, attributes: dict) -> None:
         # GoTrue's PUT /user authorised by the caller's own access token (no service-role key).
