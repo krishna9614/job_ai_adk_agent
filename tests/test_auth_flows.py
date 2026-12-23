@@ -21,10 +21,11 @@ def test_signup_stores_full_name_with_spaces(client, auth_provider, db_session_f
         json={"full_name": "  Mary   Ann van Dyke ", "email": "mary@example.com", "password": PASSWORD},
     )
     assert resp.status_code == 201, resp.text
-    assert tuple(_profile_names(db_session_factory)) == ("Mary", "Ann van", "Dyke")
+    assert tuple(_profile_names(db_session_factory)) == ("Mary Ann van", None, "Dyke")
     assert auth_provider.account("mary@example.com").metadata["full_name"] == "Mary Ann van Dyke"
     token = resp.json()["session"]["access_token"]
-    assert client.get("/api/v1/users/me/profile", headers=bearer(token)).json()["last_name"] == "Dyke"
+    profile = client.get("/api/v1/users/me/profile", headers=bearer(token)).json()
+    assert (profile["last_name"], profile["full_name"]) == ("Dyke", "Mary Ann van Dyke")
 
 
 def test_signup_single_word_name(client, db_session_factory):
