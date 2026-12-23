@@ -148,12 +148,26 @@ def test_experience_replace_keeps_ids_and_order(client, token):
         {**EXP, "end_date": "2023-01-01"},  # current role with an end date
         {**EXP, "is_current": False, "end_date": "2020-01-01"},  # ends before it starts
         {**EXP, "start_date": None},
-        {**EXP, "company_name": "  "},
         {**EXP, "employment_type": "gig"},
+        {**EXP, "annual_salary": 1800000},  # salary without a currency
+        {**EXP, "annual_salary": -1, "salary_currency": "INR"},
+        {**EXP, "annual_salary": 1.234, "salary_currency": "INR"},
+        {**EXP, "job_title": "  "},
     ],
 )
 def test_experience_validation(client, token, item):
     assert client.put(ME + "/experience", headers=bearer(token), json={"items": [item]}).status_code == 422
+
+
+def test_experience_company_optional_and_salary(client, token):
+    item = {**EXP, "company_name": None, "annual_salary": 1800000, "salary_currency": "inr"}
+    past = {**EXP, "is_current": False, "start_date": "2019-01-01", "end_date": "2021-12-01", "salary_currency": "USD"}
+    resp = client.put(ME + "/experience", headers=bearer(token), json={"items": [item, past]})
+    assert resp.status_code == 200, resp.text
+    current, old = client.get(ME + "/experience", headers=bearer(token)).json()
+    assert current["company_name"] is None
+    assert (current["annual_salary"], current["salary_currency"]) == (1800000.0, "INR")
+    assert (old["annual_salary"], old["salary_currency"]) == (None, None)  # a currency alone isn't kept
 
 
 def test_cannot_touch_another_users_rows(client, token, other_token):
