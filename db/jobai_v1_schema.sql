@@ -83,13 +83,15 @@ CREATE INDEX IF NOT EXISTS user_education_user_idx ON jobai.user_education(user_
 CREATE TABLE IF NOT EXISTS jobai.user_experience (
  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
  user_id UUID NOT NULL REFERENCES jobai.users(id) ON DELETE CASCADE,
- company_name VARCHAR(250) NOT NULL, company_website TEXT, job_title VARCHAR(200) NOT NULL,
+ company_name VARCHAR(250), company_website TEXT, job_title VARCHAR(200) NOT NULL,
  employment_type VARCHAR(30), work_arrangement VARCHAR(20),
  location_city VARCHAR(120), location_state VARCHAR(120), location_country CHAR(2),
  start_date DATE NOT NULL, end_date DATE, is_current BOOLEAN NOT NULL DEFAULT false,
  description TEXT, achievements TEXT, technologies_used JSONB NOT NULL DEFAULT '[]'::jsonb,
  industry VARCHAR(120), display_order SMALLINT NOT NULL DEFAULT 0,
+ annual_salary NUMERIC(14,2), salary_currency CHAR(3),
  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ CONSTRAINT user_experience_salary_chk CHECK (annual_salary IS NULL OR (annual_salary >= 0 AND salary_currency IS NOT NULL)),
  CHECK (end_date IS NULL OR end_date >= start_date),
  CHECK (NOT is_current OR end_date IS NULL),
  CHECK (jsonb_typeof(technologies_used) = 'array')

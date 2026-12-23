@@ -130,7 +130,7 @@ class ItemList(_Input, Generic[ItemT]):
 
 class ExperienceItem(_Input):
     id: uuid.UUID | None = None
-    company_name: Required(250)
+    company_name: Optional(250) = None
     job_title: Required(200)
     employment_type: EmploymentType | None = None
     work_arrangement: WorkType | None = None
@@ -141,6 +141,8 @@ class ExperienceItem(_Input):
     end_date: date | None = None
     is_current: bool = False
     description: Optional(5000) = None
+    annual_salary: Salary = None
+    salary_currency: Currency = None
 
     @model_validator(mode="after")
     def _dates(self) -> Self:
@@ -148,6 +150,10 @@ class ExperienceItem(_Input):
             raise ValueError("A current role cannot have an end date")
         if self.end_date is not None and self.end_date < self.start_date:
             raise ValueError("End date must be on or after the start date")
+        if self.annual_salary is None:
+            self.salary_currency = None
+        elif not self.salary_currency:
+            raise ValueError("Salary needs a currency")
         return self
 
 
@@ -155,7 +161,7 @@ class ExperienceRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    company_name: str
+    company_name: str | None
     job_title: str
     employment_type: str | None
     work_arrangement: str | None
@@ -166,6 +172,8 @@ class ExperienceRead(BaseModel):
     end_date: date | None
     is_current: bool
     description: str | None
+    annual_salary: float | None
+    salary_currency: str | None
 
 
 class SkillItem(_Input):

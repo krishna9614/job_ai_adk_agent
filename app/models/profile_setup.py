@@ -71,7 +71,7 @@ class UserExperience(Base):
 
     id: Mapped[uuid.UUID] = _id()
     user_id: Mapped[uuid.UUID] = _owner()
-    company_name: Mapped[str] = mapped_column(String(250), nullable=False)
+    company_name: Mapped[str | None] = mapped_column(String(250))
     job_title: Mapped[str] = mapped_column(String(200), nullable=False)
     employment_type: Mapped[str | None] = mapped_column(String(30))
     work_arrangement: Mapped[str | None] = mapped_column(String(20))
@@ -82,6 +82,8 @@ class UserExperience(Base):
     end_date: Mapped[date | None] = mapped_column(Date)
     is_current: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     description: Mapped[str | None] = mapped_column(Text)
+    annual_salary: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    salary_currency: Mapped[str | None] = mapped_column(CHAR(3))
     display_order: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _updated()
